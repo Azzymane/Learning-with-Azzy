@@ -21,6 +21,9 @@
         <button type="button" data-screen-link="checklist">Checklist</button>
         <button type="button" data-scroll-to="study-time">Study time</button>
         <button type="button" data-screen-link="practice">Cards &amp; quiz</button>
+        <button type="button" data-screen-link="playlists">Study playlists</button>
+        <button type="button" data-screen-link="defend">Defend your case</button>
+        <button type="button" data-screen-link="comic">Comic study</button>
       </nav>
     </div>
     <div class="topbar-end">
@@ -96,6 +99,24 @@
           </div>
           <p class="fine-print">Your total is cumulative. Heart rank starts fresh every six months.</p>
         </section>
+
+        <section class="panel thought-panel" aria-labelledby="thought-heading">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">MOVE YOUR IDEAS AROUND</p>
+              <h2 id="thought-heading">Thought board</h2>
+            </div>
+            <span class="heading-heart" aria-hidden="true">♡</span>
+          </div>
+          <p class="panel-copy">Add little thoughts, then drag them into place.</p>
+          <div class="thought-surface" id="thought-surface" aria-label="Thought board. Drag ideas to arrange them."></div>
+          <form class="thought-form" id="thought-form">
+            <label class="sr-only" for="thought-input">A thought to add to your board</label>
+            <input id="thought-input" maxlength="100" placeholder="Add a little idea..." required>
+            <button class="button button-pink" type="submit">Add</button>
+          </form>
+          <p class="fine-print">Drag with a mouse or finger, or focus a note and use the arrow keys.</p>
+        </section>
       </div>
     </section>
 
@@ -160,6 +181,100 @@
       <div class="cards-heading"><p class="eyebrow">YOUR FLASHCARDS</p><span class="tiny-badge" id="card-count">0 cards</span></div>
       <div class="cards-grid" id="cards-grid"></div>
       <div class="panel empty-state" id="cards-empty"><h2>Your first cards start with your notes.</h2><p>Try a sentence like “Photosynthesis is the process of turning light into energy.”</p><button class="button button-light" type="button" data-screen-link="home">Go to whiteboard</button></div>
+    </section>
+
+    <section class="screen secondary-screen" data-screen="playlists" hidden>
+      <div class="page-intro">
+        <div><p class="eyebrow">A LITTLE SOUNDTRACK</p><h1>Study <span>playlists.</span></h1><p class="intro-copy">Save your own study playlist and peek at fictional classmate favourites.</p></div>
+      </div>
+      <div class="playlist-layout">
+        <section class="panel playlist-panel">
+          <div class="panel-heading"><div><p class="eyebrow">YOUR LISTENING CORNER</p><h2>Your study playlist</h2></div><span class="heading-heart" aria-hidden="true">♡</span></div>
+          <form id="playlist-form" class="playlist-form">
+            <label for="playlist-name">Playlist name</label>
+            <input id="playlist-name" maxlength="60" placeholder="e.g. Soft focus time" required>
+            <label for="playlist-song-1">Top 3 favourite study songs</label>
+            <input id="playlist-song-1" maxlength="80" aria-label="Favourite study song 1" placeholder="Favourite song 1" required>
+            <input id="playlist-song-2" maxlength="80" aria-label="Favourite study song 2" placeholder="Favourite song 2" required>
+            <input id="playlist-song-3" maxlength="80" aria-label="Favourite study song 3" placeholder="Favourite song 3" required>
+            <button class="button button-pink" type="submit">Save my playlist</button>
+          </form>
+          <div class="playlist-preview">
+            <p class="eyebrow">YOUR SAVED LIST</p>
+            <h3 id="saved-playlist-name">Your playlist is waiting</h3>
+            <ol id="saved-playlist-songs"></ol>
+          </div>
+        </section>
+        <aside class="panel playlist-friends-panel">
+          <p class="eyebrow">SAMPLE CLASSMATES</p>
+          <h2>Friends' favourites</h2>
+          <p class="panel-copy">These names and song titles are made-up examples.</p>
+          <div class="friend-playlists" id="friend-playlists"></div>
+          <div class="invite-panel">
+            <h3>Invite a classmate</h3>
+            <p class="panel-copy">Copy this pretend invite note to share outside the demo.</p>
+            <textarea id="invite-message" rows="3" readonly aria-label="Sample classmate invite message"></textarea>
+            <button class="button button-light full-button" type="button" id="copy-invite">Copy sample invite</button>
+          </div>
+        </aside>
+      </div>
+      <p class="privacy-note">Playlists are notes only. This page does not play music or connect to a music service.</p>
+    </section>
+
+    <section class="screen secondary-screen" data-screen="defend" hidden>
+      <div class="page-intro">
+        <div><p class="eyebrow">EXPLAIN YOUR REASONING</p><h1>Defend <span>your case.</span></h1><p class="intro-copy">Enter three claim patterns to make prompts, then write a defence for each one.</p></div>
+      </div>
+      <section class="panel defence-input-panel">
+        <form id="defence-statement-form" class="defence-statement-form">
+          <label for="statement-1">1. A statement like “X is doing Y”</label>
+          <input id="statement-1" maxlength="180" placeholder="The student is doing research" required>
+          <label for="statement-2">2. A statement like “X is doing Y when X ...”</label>
+          <input id="statement-2" maxlength="180" placeholder="The student is doing research when the student has time" required>
+          <label for="statement-3">3. A statement like “X is Y not B”</label>
+          <input id="statement-3" maxlength="180" placeholder="The example is evidence not opinion" required>
+          <button class="button button-pink" type="submit">Create my prompts</button>
+        </form>
+      </section>
+      <div class="defence-prompts" id="defence-prompts"></div>
+      <div class="panel empty-state" id="defence-empty"><h2>Your prompts will show up here.</h2><p>Use the three example patterns above, then choose “Create my prompts.”</p></div>
+    </section>
+
+    <section class="screen secondary-screen" data-screen="comic" hidden>
+      <div class="page-intro comic-heading">
+        <div><p class="eyebrow">LEARN IT IN FOUR BEATS</p><h1>Comic <span>study.</span></h1><p class="intro-copy">Add a caption to each panel, or switch drawing on to sketch a study story.</p></div>
+        <div class="comic-tools">
+          <button class="button button-light" type="button" id="comic-draw-toggle" aria-pressed="false">Turn drawing on</button>
+          <button class="button button-light" type="button" id="clear-comic">Clear comic</button>
+        </div>
+      </div>
+      <div class="comic-grid" id="comic-grid">
+        <section class="comic-panel" aria-label="Comic panel 1">
+          <span class="comic-number">1</span>
+          <canvas class="comic-canvas" data-comic-index="0" aria-label="Draw in comic panel 1"></canvas>
+          <label class="sr-only" for="comic-caption-0">Caption for panel 1</label>
+          <textarea class="comic-caption" id="comic-caption-0" maxlength="160" placeholder="Panel 1 caption..."></textarea>
+        </section>
+        <section class="comic-panel" aria-label="Comic panel 2">
+          <span class="comic-number">2</span>
+          <canvas class="comic-canvas" data-comic-index="1" aria-label="Draw in comic panel 2"></canvas>
+          <label class="sr-only" for="comic-caption-1">Caption for panel 2</label>
+          <textarea class="comic-caption" id="comic-caption-1" maxlength="160" placeholder="Panel 2 caption..."></textarea>
+        </section>
+        <section class="comic-panel" aria-label="Comic panel 3">
+          <span class="comic-number">3</span>
+          <canvas class="comic-canvas" data-comic-index="2" aria-label="Draw in comic panel 3"></canvas>
+          <label class="sr-only" for="comic-caption-2">Caption for panel 3</label>
+          <textarea class="comic-caption" id="comic-caption-2" maxlength="160" placeholder="Panel 3 caption..."></textarea>
+        </section>
+        <section class="comic-panel" aria-label="Comic panel 4">
+          <span class="comic-number">4</span>
+          <canvas class="comic-canvas" data-comic-index="3" aria-label="Draw in comic panel 4"></canvas>
+          <label class="sr-only" for="comic-caption-3">Caption for panel 4</label>
+          <textarea class="comic-caption" id="comic-caption-3" maxlength="160" placeholder="Panel 4 caption..."></textarea>
+        </section>
+      </div>
+      <p class="privacy-note">Captions and drawings are saved in this browser only.</p>
     </section>
   </main>
 

@@ -19,3 +19,9 @@ const STARTER_TASKS = [
   { title: "Mathematics: functions project", date: "2027-03-10" },
   { title: "English: final portfolio reflection", date: "2027-04-15" }
 ];
+
+const FRIEND_PLAYLISTS = [
+  { name: "Milo Moon", songs: ["Pencils in Orbit", "The Lavender Lantern", "Quiet Comet Hour"] },
+  { name: "Tess Fern", songs: ["Margins Full of Stars", "Soft Rain on Paper", "Little Window of Calm"] },
+  { name: "Noor Skylark", songs: ["Cloudberry Study Hour", "The Patient Paper Kite", "Notes from the Moon Garden"] }
+];

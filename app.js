@@ -21,6 +21,10 @@
       : Date.now().toString(36) + Math.random().toString(36).slice(2);
   }
 
+  function unitPosition(value, fallback) {
+    return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : fallback;
+  }
+
   function starterTasks() {
     return STARTER_TASKS.map(function (task) {
       return {
@@ -58,6 +62,18 @@
     };
   }
 
+  function emptyPlaylist() {
+    return { name: "", songs: ["", "", ""] };
+  }
+
+  function emptyDefence() {
+    return { statements: ["", "", ""], prompts: [] };
+  }
+
+  function emptyComic() {
+    return { captions: ["", "", "", ""], strokes: [[], [], [], []] };
+  }
+
   function loadState() {
     const now = new Date().toISOString();
     try {
@@ -66,8 +82,12 @@
         return {
           boardText: "",
           strokes: [],
+          thoughts: [],
           cards: [],
           tasks: starterTasks(),
+          playlist: emptyPlaylist(),
+          defence: emptyDefence(),
+          comic: emptyComic(),
           studySeconds: 0,
           cycleStudySeconds: 0,
           cycleStart: now,
@@ -87,6 +107,55 @@
       const cards = Array.isArray(parsed.cards)
         ? parsed.cards.map(normalizeCard).filter(Boolean)
         : [];
+      const thoughts = Array.isArray(parsed.thoughts)
+        ? parsed.thoughts.filter(function (thought) {
+          return thought && typeof thought.text === "string" && thought.text.trim();
+        }).map(function (thought, index) {
+          return {
+            id: typeof thought.id === "string" ? thought.id : makeId(),
+            text: thought.text,
+            x: unitPosition(thought.x, (index % 2) * 0.5),
+            y: unitPosition(thought.y, (Math.floor(index / 2) % 3) * 0.35)
+          };
+        })
+        : [];
+      const playlist = {
+        name: parsed.playlist && typeof parsed.playlist.name === "string" ? parsed.playlist.name : "",
+        songs: Array.from({ length: 3 }, function (_, index) {
+          return parsed.playlist && Array.isArray(parsed.playlist.songs) &&
+            typeof parsed.playlist.songs[index] === "string" ? parsed.playlist.songs[index] : "";
+        })
+      };
+      const defence = {
+        statements: Array.from({ length: 3 }, function (_, index) {
+          return parsed.defence && Array.isArray(parsed.defence.statements) &&
+            typeof parsed.defence.statements[index] === "string" ? parsed.defence.statements[index] : "";
+        }),
+        prompts: parsed.defence && Array.isArray(parsed.defence.prompts)
+          ? parsed.defence.prompts.filter(function (prompt) {
+            return prompt && typeof prompt.prompt === "string";
+          }).map(function (prompt) {
+            return {
+              prompt: prompt.prompt,
+              context: typeof prompt.context === "string" ? prompt.context : "",
+              defence: typeof prompt.defence === "string" ? prompt.defence : ""
+            };
+          }).slice(0, 3)
+          : []
+      };
+      const comic = {
+        captions: Array.from({ length: 4 }, function (_, index) {
+          return parsed.comic && Array.isArray(parsed.comic.captions) &&
+            typeof parsed.comic.captions[index] === "string" ? parsed.comic.captions[index] : "";
+        }),
+        strokes: Array.from({ length: 4 }, function (_, index) {
+          const strokes = parsed.comic && Array.isArray(parsed.comic.strokes) &&
+            Array.isArray(parsed.comic.strokes[index]) ? parsed.comic.strokes[index] : [];
+          return strokes.filter(function (stroke) {
+            return stroke && Array.isArray(stroke.points) && stroke.points.length > 0;
+          });
+        })
+      };
       const cycleStart = typeof parsed.cycleStart === "string" && Number.isFinite(Date.parse(parsed.cycleStart))
         ? parsed.cycleStart
         : now;
@@ -98,6 +167,7 @@
         strokes: Array.isArray(parsed.strokes) ? parsed.strokes.filter(function (stroke) {
           return stroke && Array.isArray(stroke.points) && stroke.points.length > 0;
         }) : [],
+        thoughts: thoughts,
         cards: cards,
         tasks: parsed.tasks.filter(function (task) {
           return task && typeof task.title === "string" && validDate(task.date);
@@ -110,6 +180,9 @@
             source: typeof task.source === "string" ? task.source : ""
           };
         }),
+        playlist: playlist,
+        defence: defence,
+        comic: comic,
         studySeconds: Number.isFinite(parsed.studySeconds) && parsed.studySeconds >= 0
           ? parsed.studySeconds
           : 0,
@@ -124,8 +197,12 @@
       return {
         boardText: "",
         strokes: [],
+        thoughts: [],
         cards: [],
         tasks: starterTasks(),
+        playlist: emptyPlaylist(),
+        defence: emptyDefence(),
+        comic: emptyComic(),
         studySeconds: 0,
         cycleStudySeconds: 0,
         cycleStart: now,
@@ -186,6 +263,7 @@
     });
     closeMenu();
     window.scrollTo(0, 0);
+    if (name === "comic") window.requestAnimationFrame(renderComicCanvases);
   }
 
   menuToggle.addEventListener("click", function () {
@@ -230,7 +308,6 @@
 
   const boardText = $("#board-text");
   const canvas = $("#drawing-layer");
-  const context = canvas.getContext("2d");
   let boardMode = "type";
   let activeStroke = null;
 
@@ -260,42 +337,47 @@
   $("#draw-tool").addEventListener("click", function () { setBoardMode("draw"); });
   $("#erase-tool").addEventListener("click", function () { setBoardMode("erase"); });
 
-  function drawStroke(stroke, width, height) {
+  function drawStroke(targetContext, stroke, width, height) {
     if (!stroke.points.length) return;
-    context.save();
-    context.globalCompositeOperation = stroke.erase ? "destination-out" : "source-over";
-    context.strokeStyle = stroke.erase ? "#000" : stroke.color;
-    context.fillStyle = stroke.erase ? "#000" : stroke.color;
-    context.lineWidth = stroke.width || 3;
-    context.lineCap = "round";
-    context.lineJoin = "round";
+    targetContext.save();
+    targetContext.globalCompositeOperation = stroke.erase ? "destination-out" : "source-over";
+    targetContext.strokeStyle = stroke.erase ? "#000" : stroke.color;
+    targetContext.fillStyle = stroke.erase ? "#000" : stroke.color;
+    targetContext.lineWidth = stroke.width || 3;
+    targetContext.lineCap = "round";
+    targetContext.lineJoin = "round";
     const first = stroke.points[0];
-    context.beginPath();
-    context.moveTo(first.x * width, first.y * height);
+    targetContext.beginPath();
+    targetContext.moveTo(first.x * width, first.y * height);
     stroke.points.slice(1).forEach(function (point) {
-      context.lineTo(point.x * width, point.y * height);
+      targetContext.lineTo(point.x * width, point.y * height);
     });
     if (stroke.points.length === 1) {
-      context.arc(first.x * width, first.y * height, context.lineWidth / 2, 0, Math.PI * 2);
-      context.fill();
+      targetContext.arc(first.x * width, first.y * height, targetContext.lineWidth / 2, 0, Math.PI * 2);
+      targetContext.fill();
     } else {
-      context.stroke();
+      targetContext.stroke();
     }
-    context.restore();
+    targetContext.restore();
+  }
+
+  function renderCanvasStrokes(targetCanvas, strokes, inProgress) {
+    const rect = targetCanvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const ratio = window.devicePixelRatio || 1;
+    targetCanvas.width = Math.round(rect.width * ratio);
+    targetCanvas.height = Math.round(rect.height * ratio);
+    const targetContext = targetCanvas.getContext("2d");
+    targetContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+    targetContext.clearRect(0, 0, rect.width, rect.height);
+    strokes.forEach(function (stroke) {
+      drawStroke(targetContext, stroke, rect.width, rect.height);
+    });
+    if (inProgress) drawStroke(targetContext, inProgress, rect.width, rect.height);
   }
 
   function renderStrokes() {
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const ratio = window.devicePixelRatio || 1;
-    canvas.width = Math.round(rect.width * ratio);
-    canvas.height = Math.round(rect.height * ratio);
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    context.clearRect(0, 0, rect.width, rect.height);
-    state.strokes.forEach(function (stroke) {
-      drawStroke(stroke, rect.width, rect.height);
-    });
-    if (activeStroke) drawStroke(activeStroke, rect.width, rect.height);
+    renderCanvasStrokes(canvas, state.strokes, activeStroke);
   }
 
   const resizeObserver = new ResizeObserver(renderStrokes);
@@ -347,6 +429,231 @@
     renderStrokes();
     showStatus("Your whiteboard is clear.");
   });
+
+  const thoughtSurface = $("#thought-surface");
+  let draggedThought = null;
+
+  function positionThought(thought, element) {
+    if (!element) return;
+    const maxLeft = Math.max(0, thoughtSurface.clientWidth - element.offsetWidth);
+    const maxTop = Math.max(0, thoughtSurface.clientHeight - element.offsetHeight);
+    const left = thought.x * maxLeft;
+    const top = thought.y * maxTop;
+    element.style.left = left + "px";
+    element.style.top = top + "px";
+  }
+
+  function renderThoughtPositions() {
+    state.thoughts.forEach(function (thought, index) {
+      positionThought(thought, thoughtSurface.children[index]);
+    });
+  }
+
+  function saveThoughtPosition(thought, element, event, offsetX, offsetY) {
+    const bounds = thoughtSurface.getBoundingClientRect();
+    const maxLeft = Math.max(0, thoughtSurface.clientWidth - element.offsetWidth);
+    const maxTop = Math.max(0, thoughtSurface.clientHeight - element.offsetHeight);
+    const left = Math.max(0, Math.min(maxLeft, event.clientX - bounds.left - offsetX));
+    const top = Math.max(0, Math.min(maxTop, event.clientY - bounds.top - offsetY));
+    thought.x = maxLeft ? left / maxLeft : 0;
+    thought.y = maxTop ? top / maxTop : 0;
+    element.style.left = left + "px";
+    element.style.top = top + "px";
+  }
+
+  function finishThoughtDrag(event) {
+    if (!draggedThought || draggedThought.pointerId !== event.pointerId) return;
+    draggedThought.element.classList.remove("dragging");
+    if (draggedThought.element.hasPointerCapture(event.pointerId)) {
+      draggedThought.element.releasePointerCapture(event.pointerId);
+    }
+    draggedThought = null;
+    saveState();
+  }
+
+  function renderThoughts() {
+    thoughtSurface.replaceChildren();
+    state.thoughts.forEach(function (thought, index) {
+      const card = document.createElement("article");
+      card.className = "idea-note";
+      card.dataset.thoughtId = thought.id;
+      card.tabIndex = 0;
+      card.setAttribute("role", "group");
+      card.setAttribute("aria-label", thought.text + ". Use the arrow keys to move this idea.");
+
+      const text = document.createElement("p");
+      text.textContent = thought.text;
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "idea-remove";
+      remove.textContent = "×";
+      remove.setAttribute("aria-label", "Remove idea: " + thought.text);
+      remove.addEventListener("click", function () {
+        state.thoughts = state.thoughts.filter(function (item) { return item.id !== thought.id; });
+        saveState();
+        renderThoughts();
+      });
+      card.append(text, remove);
+      thoughtSurface.append(card);
+
+      card.addEventListener("pointerdown", function (event) {
+        if (event.target.closest(".idea-remove")) return;
+        event.preventDefault();
+        card.focus();
+        card.setPointerCapture(event.pointerId);
+        draggedThought = {
+          thought: thought,
+          element: card,
+          pointerId: event.pointerId,
+          offsetX: event.clientX - card.getBoundingClientRect().left,
+          offsetY: event.clientY - card.getBoundingClientRect().top
+        };
+        card.classList.add("dragging");
+      });
+      card.addEventListener("pointermove", function (event) {
+        if (!draggedThought || draggedThought.pointerId !== event.pointerId) return;
+        saveThoughtPosition(thought, card, event, draggedThought.offsetX, draggedThought.offsetY);
+      });
+      card.addEventListener("pointerup", finishThoughtDrag);
+      card.addEventListener("pointercancel", finishThoughtDrag);
+      card.addEventListener("keydown", function (event) {
+        const shifts = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -12], ArrowDown: [0, 12] };
+        const shift = shifts[event.key];
+        if (!shift) return;
+        event.preventDefault();
+        const maxLeft = Math.max(0, thoughtSurface.clientWidth - card.offsetWidth);
+        const maxTop = Math.max(0, thoughtSurface.clientHeight - card.offsetHeight);
+        const left = Math.max(0, Math.min(maxLeft, thought.x * maxLeft + shift[0]));
+        const top = Math.max(0, Math.min(maxTop, thought.y * maxTop + shift[1]));
+        thought.x = maxLeft ? left / maxLeft : 0;
+        thought.y = maxTop ? top / maxTop : 0;
+        positionThought(thought, card);
+        saveState();
+      });
+      positionThought(thought, card);
+    });
+  }
+
+  const thoughtResizeObserver = new ResizeObserver(renderThoughtPositions);
+  thoughtResizeObserver.observe(thoughtSurface);
+
+  $("#thought-form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    const input = $("#thought-input");
+    const text = input.value.trim();
+    if (!text) {
+      input.focus();
+      return;
+    }
+    const index = state.thoughts.length;
+    state.thoughts.push({
+      id: makeId(),
+      text: text,
+      x: (index % 2) * 0.52,
+      y: (Math.floor(index / 2) % 3) * 0.34
+    });
+    saveState();
+    renderThoughts();
+    input.value = "";
+    input.focus();
+  });
+
+  const comicCanvases = $$(".comic-canvas");
+  let comicDrawing = false;
+  let activeComicStroke = null;
+
+  function renderComicCanvases() {
+    comicCanvases.forEach(function (comicCanvas) {
+      const index = Number(comicCanvas.dataset.comicIndex);
+      const inProgress = activeComicStroke && activeComicStroke.index === index
+        ? activeComicStroke.stroke
+        : null;
+      renderCanvasStrokes(comicCanvas, state.comic.strokes[index], inProgress);
+    });
+  }
+
+  function setComicDrawing(enabled) {
+    comicDrawing = enabled;
+    comicCanvases.forEach(function (comicCanvas) {
+      comicCanvas.classList.toggle("drawing-enabled", enabled);
+    });
+    const toggle = $("#comic-draw-toggle");
+    toggle.setAttribute("aria-pressed", String(enabled));
+    toggle.textContent = enabled ? "Turn drawing off" : "Turn drawing on";
+  }
+
+  comicCanvases.forEach(function (comicCanvas) {
+    comicCanvas.addEventListener("pointerdown", function (event) {
+      if (!comicDrawing) return;
+      event.preventDefault();
+      const index = Number(comicCanvas.dataset.comicIndex);
+      const bounds = comicCanvas.getBoundingClientRect();
+      comicCanvas.setPointerCapture(event.pointerId);
+      activeComicStroke = {
+        index: index,
+        pointerId: event.pointerId,
+        stroke: {
+          color: "#d96f98",
+          width: 3.5,
+          points: [{
+            x: Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)),
+            y: Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height))
+          }]
+        }
+      };
+      renderComicCanvases();
+    });
+    comicCanvas.addEventListener("pointermove", function (event) {
+      if (!activeComicStroke || activeComicStroke.index !== Number(comicCanvas.dataset.comicIndex) ||
+          activeComicStroke.pointerId !== event.pointerId) return;
+      const bounds = comicCanvas.getBoundingClientRect();
+      activeComicStroke.stroke.points.push({
+        x: Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)),
+        y: Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height))
+      });
+      renderComicCanvases();
+    });
+    comicCanvas.addEventListener("pointerup", finishComicStroke);
+    comicCanvas.addEventListener("pointercancel", finishComicStroke);
+  });
+
+  function finishComicStroke(event) {
+    if (!activeComicStroke || activeComicStroke.pointerId !== event.pointerId) return;
+    const active = activeComicStroke;
+    state.comic.strokes[active.index].push(active.stroke);
+    activeComicStroke = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    saveState();
+    renderComicCanvases();
+  }
+
+  $$(".comic-caption").forEach(function (caption, index) {
+    caption.value = state.comic.captions[index];
+    caption.addEventListener("input", function () {
+      state.comic.captions[index] = caption.value;
+      saveState();
+    });
+  });
+
+  $("#comic-draw-toggle").addEventListener("click", function () {
+    setComicDrawing(!comicDrawing);
+  });
+
+  $("#clear-comic").addEventListener("click", function () {
+    state.comic = emptyComic();
+    $$(".comic-caption").forEach(function (caption) {
+      caption.value = "";
+    });
+    saveState();
+    renderComicCanvases();
+    showStatus("Your comic panels are clear.");
+  });
+
+  const comicResizeObserver = new ResizeObserver(renderComicCanvases);
+  comicResizeObserver.observe($("#comic-grid"));
+  window.addEventListener("resize", renderComicCanvases);
 
   function renderCards() {
     const grid = $("#cards-grid");
@@ -527,6 +834,199 @@
     saveState();
     renderCards();
   });
+
+  function renderSavedPlaylist() {
+    $("#saved-playlist-name").textContent = state.playlist.name || "Your playlist is waiting";
+    const songs = $("#saved-playlist-songs");
+    songs.replaceChildren();
+    state.playlist.songs.filter(Boolean).forEach(function (song) {
+      const item = document.createElement("li");
+      item.textContent = song;
+      songs.append(item);
+    });
+  }
+
+  function readPlaylistInputs() {
+    return {
+      name: $("#playlist-name").value.trim(),
+      songs: [1, 2, 3].map(function (number) {
+        return $("#playlist-song-" + number).value.trim();
+      })
+    };
+  }
+
+  $("#playlist-name").value = state.playlist.name;
+  state.playlist.songs.forEach(function (song, index) {
+    $("#playlist-song-" + (index + 1)).value = song;
+  });
+  $("#playlist-form").addEventListener("input", function () {
+    state.playlist = readPlaylistInputs();
+    saveState();
+    renderSavedPlaylist();
+  });
+  $("#playlist-form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    const playlist = readPlaylistInputs();
+    if (!playlist.name || playlist.songs.some(function (song) { return !song; })) {
+      showStatus("Add a playlist name and all three favourite songs before saving.");
+      return;
+    }
+    state.playlist = playlist;
+    saveState();
+    renderSavedPlaylist();
+    showStatus("Your study playlist is saved on this device.");
+  });
+
+  function renderFriendPlaylists() {
+    const list = $("#friend-playlists");
+    list.replaceChildren();
+    FRIEND_PLAYLISTS.forEach(function (friend) {
+      const card = document.createElement("article");
+      card.className = "friend-playlist";
+      const name = document.createElement("h3");
+      name.textContent = friend.name;
+      const songs = document.createElement("ul");
+      friend.songs.forEach(function (song) {
+        const item = document.createElement("li");
+        item.textContent = song;
+        songs.append(item);
+      });
+      card.append(name, songs);
+      list.append(card);
+    });
+  }
+
+  const inviteMessage = "Hey! Want to swap study playlist ideas? This is a sample invite for Desk + Luvs You, a student prototype: https://desk-luvs-you.example/study-playlists";
+  $("#invite-message").value = inviteMessage;
+
+  function copyInviteFallback() {
+    const inviteField = $("#invite-message");
+    try {
+      inviteField.focus();
+      inviteField.select();
+      inviteField.setSelectionRange(0, inviteField.value.length);
+      return Boolean(document.execCommand && document.execCommand("copy"));
+    } catch (error) {
+      return false;
+    }
+  }
+
+  $("#copy-invite").addEventListener("click", async function () {
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(inviteMessage);
+      } else if (!copyInviteFallback()) {
+        throw new Error("Clipboard access isn't available.");
+      }
+      showStatus("The sample invite message and pretend link were copied.");
+    } catch (error) {
+      if (copyInviteFallback()) {
+        showStatus("The sample invite was copied using this browser.");
+      } else {
+        $("#invite-message").focus();
+        $("#invite-message").select();
+        showStatus("Couldn't copy automatically. The sample invite is selected so you can copy it.");
+      }
+    }
+  });
+
+  function cleanStatement(value) {
+    return value.trim().replace(/[.!?]+$/, "");
+  }
+
+  function createDefencePrompts(rawStatements) {
+    const statements = rawStatements.map(cleanStatement);
+    const first = statements[0].match(/^(.+?)\s+is\s+doing\s+(.+)$/i);
+    const second = statements[1].match(/^(.+?)\s+is\s+doing\s+(.+?)\s+when\s+(.+)$/i);
+    const third = statements[2].match(/^(.+?)\s+is\s+(.+?)\s+not\s+(.+)$/i);
+    if (!first) return { errorIndex: 0 };
+    if (!second) return { errorIndex: 1 };
+    if (!third) return { errorIndex: 2 };
+
+    return {
+      statements: statements,
+      prompts: [
+        { prompt: "Why and where did " + first[1] + " do " + first[2] + "?", context: "" },
+        {
+          prompt: "Prove that " + second[1] + " is or is not doing " + second[2] + ".",
+          context: "Consider this situation: " + second[3]
+        },
+        { prompt: "Prove that " + third[1] + " is " + third[2] + " and not " + third[3] + ".", context: "" }
+      ]
+    };
+  }
+
+  function renderDefencePrompts() {
+    const container = $("#defence-prompts");
+    container.replaceChildren();
+    state.defence.prompts.forEach(function (prompt, index) {
+      const card = document.createElement("section");
+      card.className = "panel defence-prompt-card";
+      const heading = document.createElement("h2");
+      heading.textContent = prompt.prompt;
+      const context = document.createElement("p");
+      context.className = "defence-context";
+      context.textContent = prompt.context;
+      context.hidden = !prompt.context;
+      const label = document.createElement("label");
+      label.className = "sr-only";
+      label.htmlFor = "defence-answer-" + index;
+      label.textContent = "Your defence for prompt " + (index + 1);
+      const answer = document.createElement("textarea");
+      answer.id = "defence-answer-" + index;
+      answer.rows = 4;
+      answer.placeholder = "Write your evidence and reasoning...";
+      answer.value = prompt.defence;
+      answer.addEventListener("input", function () {
+        state.defence.prompts[index].defence = answer.value;
+        saveState();
+      });
+      card.append(heading, context, label, answer);
+      container.append(card);
+    });
+    $("#defence-empty").hidden = state.defence.prompts.length > 0;
+  }
+
+  [1, 2, 3].forEach(function (number, index) {
+    const input = $("#statement-" + number);
+    input.value = state.defence.statements[index];
+    input.addEventListener("input", function () {
+      state.defence.statements[index] = input.value;
+      saveState();
+    });
+  });
+
+  $("#defence-statement-form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    const result = createDefencePrompts([1, 2, 3].map(function (number) {
+      return $("#statement-" + number).value;
+    }));
+    if (Number.isInteger(result.errorIndex)) {
+      const errorMessages = [
+        "Statement 1 should follow “X is doing Y.”",
+        "Statement 2 should follow “X is doing Y when X ...”.",
+        "Statement 3 should follow “X is Y not B.”"
+      ];
+      showStatus(errorMessages[result.errorIndex]);
+      $("#statement-" + (result.errorIndex + 1)).focus();
+      return;
+    }
+    state.defence.statements = result.statements;
+    state.defence.prompts = result.prompts.map(function (prompt, index) {
+      const previous = state.defence.prompts[index];
+      return {
+        prompt: prompt.prompt,
+        context: prompt.context,
+        defence: previous && previous.prompt === prompt.prompt ? previous.defence : ""
+      };
+    });
+    saveState();
+    renderDefencePrompts();
+  });
+
+  renderSavedPlaylist();
+  renderFriendPlaylists();
+  renderDefencePrompts();
 
   function sortedTasks(includeCompleted) {
     return state.tasks.filter(function (task) {
@@ -756,6 +1256,7 @@
   document.title = DESK_APP.name;
   renderDate();
   renderStrokes();
+  renderThoughts();
   renderCards();
   renderTasks();
   renderCalendar();

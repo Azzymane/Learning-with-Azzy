@@ -19,6 +19,24 @@ Keep this up to date as you go — a few lines per work session is enough. It's 
 - **What broke, and how we fixed it:** No issues encountered during syntax and markup checks.
 - **Committed?** no — commit message:
 
+### Session — 2026-11-27 — driver: Copilot
+
+- **Goal for this session:** Add a movable idea-note thought board to the bottom-right of the home page.
+- **Key prompts we gave Copilot** (paste the important ones):
+  1. Add a thought board to drag ideas at the bottom right.
+- **What worked:** Added touch/mouse dragging, keyboard arrow-key movement, and local position saving.
+- **What broke, and how we fixed it:** Not yet tested in an interactive browser.
+- **Committed?** no — commit message:
+
+### Session — 2026-11-27 — driver: Copilot
+
+- **Goal for this session:** Add study playlists, a claim-defence writing exercise, and a four-panel comic study page without changing the existing site.
+- **Key prompts we gave Copilot** (paste the important ones):
+  1. Add the three requested study features using only local browser storage and fictional sample data.
+- **What worked:** Added saved playlist entries, fictional friend examples and clipboard invite, generated defence prompts with saved responses, and four captioned/drawable comic panels.
+- **What broke, and how we fixed it:** No issues found in syntax, markup, or prompt-generation checks; browser interactions were not available for automated testing.
+- **Committed?** no — commit message:
+
 Copy this block for each session.
 
 ### Session — [date] — driver: [first name]
